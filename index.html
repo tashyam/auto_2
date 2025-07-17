@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Video Downloader - Download from 1000+ Platforms</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta name="description" content="Download videos from YouTube, Instagram, Facebook, TikTok and 1000+ more platforms using Cobalt API technology.">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Universal Video Downloader</h1>
+            <p>Download videos from <span id="platform-count">1000+</span> platforms</p>
+            <p class="api-note">Powered by <a href="https://cobalt.tools" target="_blank" rel="noopener noreferrer">Cobalt API</a> - No backend required!</p>
+        </header>
+
+        <main>
+            <div class="download-box">
+                <div class="input-group">
+                    <input type="text" id="video-url" placeholder="Paste video link here..." autocomplete="off">
+                    <button id="download-btn">Download</button>
+                </div>
+
+                <div class="supported-platforms">
+                    <div class="platform youtube"><i class="fab fa-youtube"></i></div>
+                    <div class="platform instagram"><i class="fab fa-instagram"></i></div>
+                    <div class="platform facebook"><i class="fab fa-facebook"></i></div>
+                    <div class="platform tiktok"><i class="fab fa-tiktok"></i></div>
+                    <div class="platform twitter"><i class="fab fa-twitter"></i></div>
+                    <div class="platform vimeo"><i class="fab fa-vimeo"></i></div>
+                    <div class="platform pinterest"><i class="fab fa-pinterest"></i></div>
+                    <div class="platform reddit"><i class="fab fa-reddit"></i></div>
+                    <div class="more-platforms" id="show-all-platforms">1000+ More</div>
+                </div>
+
+                <div id="result" class="hidden">
+                    <div class="video-info">
+                        <div id="thumbnail-container">
+                            <img id="video-thumbnail" src="" alt="Video Thumbnail">
+                        </div>
+                        <div class="info-text">
+                            <h3 id="video-title"></h3>
+                            <p id="video-duration"></p>
+                            <p id="video-author"></p>
+                        </div>
+                    </div>
+                    <div class="download-options">
+                        <h4>Download Options</h4>
+                        <div id="download-links"></div>
+                    </div>
+                </div>
+
+                <div id="loader" class="hidden">
+                    <div class="spinner"></div>
+                    <p>Fetching video information...</p>
+                </div>
+
+                <div id="error" class="hidden">
+                    <p id="error-message"></p>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>This tool uses Cobalt API to download publicly available videos. Please respect copyright laws.</p>
+            <p>© 2023 Universal Video Downloader</p>
+        </footer>
+    </div>
+
+    <!-- Modal for displaying all supported platforms -->
+    <div id="platforms-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-button" id="close-modal">&times;</span>
+            <h2>Supported Platforms (<span id="modal-platform-count">1000+</span>)</h2>
+            <p class="modal-description">Download videos from any of these platforms with just a URL paste!</p>
+            
+            <div class="platform-categories">
+                <div class="platform-category">
+                    <h3>Video Sharing</h3>
+                    <p>YouTube, Vimeo, Dailymotion, Twitch, Bilibili, Niconico, Vevo, DTube, BitChute, Rumble</p>
+                </div>
+                
+                <div class="platform-category">
+                    <h3>Social Media</h3>
+                    <p>Instagram, Facebook, TikTok, Twitter, LinkedIn, Pinterest, Reddit, Snapchat, Tumblr, VK</p>
+                </div>
+                
+                <div class="platform-category">
+                    <h3>News & Entertainment</h3>
+                    <p>CNN, BBC, MSNBC, Fox News, ESPN, HBO, Netflix (trailers), Hulu (trailers), Disney+ (trailers), Amazon Prime (trailers)</p>
+                </div>
+                
+                <div class="platform-category">
+                    <h3>Educational</h3>
+                    <p>Coursera, Udemy, Khan Academy, TED, MIT OpenCourseWare, edX, Skillshare, Brilliant, Masterclass, Codecademy</p>
+                </div>
+                
+                <div class="platform-category">
+                    <h3>File Hosting</h3>
+                    <p>Google Drive, Dropbox, OneDrive, TeraBox, MediaFire, MEGA, Yandex.Disk, Box, pCloud, 4shared</p>
+                </div>
+                
+                <div class="platform-category">
+                    <h3>Regional Platforms</h3>
+                    <p>Youku, Naver, Weibo, QQ Video, Rutube, Hotstar, JioTV, iQIYI, WeTV, Line TV</p>
+                </div>
+                
+                <div class="platform-category">
+                    <h3>Music</h3>
+                    <p>SoundCloud, Spotify, Apple Music, Deezer, Bandcamp, Mixcloud, Audiomack, Tidal, Last.fm, ReverbNation</p>
+                </div>
+                
+                <div class="platform-category">
+                    <h3>And Many More...</h3>
+                    <p>The Cobalt API supports over 1000 platforms. If you can view it online, chances are you can download it with this tool!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
