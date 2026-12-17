@@ -34,34 +34,51 @@ Rules:
 - Allowed camera_move values: slow_push_in, slow_orbit, pan_right, crane_up.
 """
 
+def _clean_json(text):
+    return (
+        text.strip()
+        .removeprefix("```json")
+        .removeprefix("```")
+        .removesuffix("```")
+        .strip()
+    )
+
 def generate_json_script():
-    # Try Gemini first
+    # 1. Try Gemini models
     gemini_key = os.environ.get("GEMINI_API_KEY")
     if gemini_key:
-        try:
-            from google import genai
-            client = genai.Client(api_key=gemini_key)
-            resp = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=PROMPT,
-            )
-            raw = resp.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-            return json.loads(raw)
-        except Exception as e:
-            print(f"Gemini failed ({e}), falling back to Groq...")
+        from google import genai
+        client = genai.Client(api_key=gemini_key)
+        for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=PROMPT,
+                )
+                return json.loads(_clean_json(resp.text))
+            except Exception as e:
+                print(f"Gemini {model_name} failed: {e}")
 
-    # Fallback to Groq
+    # 2. Fallback to Groq (auto-picks an available model for your key)
     groq_key = os.environ.get("GROQ_API_KEY")
     if groq_key:
         from groq import Groq
         client = Groq(api_key=groq_key)
-        resp = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=[{"role": "user", "content": PROMPT}],
-            temperature=0.7,
-        )
-        raw = resp.choices[0].message.content.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        return json.loads(raw)
+        models = [m.id for m in client.models.list().data if "whisper" not in m.id and "guard" not in m.id and "tts" not in m.id]
+        # Prefer llama / qwen / mixtral / gemma chat models
+        preferred = [m for m in models if any(k in m.lower() for k in ["llama", "qwen", "mixtral", "gemma"])]
+        candidates = preferred + [m for m in models if m not in preferred]
+        for model_name in candidates:
+            try:
+                print(f"Trying Groq model: {model_name}")
+                resp = client.chat.completions.create(
+                    model=model_name,
+                    messages=[{"role": "user", "content": PROMPT}],
+                    temperature=0.7,
+                )
+                return json.loads(_clean_json(resp.choices[0].message.content))
+            except Exception as e:
+                print(f"Groq {model_name} failed: {e}")
 
     raise RuntimeError("Both Gemini and Groq failed or keys are missing.")
 
