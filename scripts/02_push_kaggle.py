@@ -24,21 +24,22 @@ meta = {
 with open("kaggle_build/kernel-metadata.json", "w") as f:
     json.dump(meta, f, indent=2)
 
-# Self-contained Blender script using Cycles CUDA on Kaggle T4 GPU
 plan_json_escaped = json.dumps(scene_plan)
 render_script = f'''
 import os, json, subprocess
 
 # 1. Install headless Blender 4.2
 if not os.path.exists("/tmp/blender/blender"):
-    subprocess.run("wget -q https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz -O /tmp/blender.tar.xz", shell=True, check=True)
+    print("Downloading Blender 4.2...")
+    subprocess.run("wget -q --timeout=60 https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz -O /tmp/blender.tar.xz", shell=True, check=True)
+    print("Extracting Blender...")
     subprocess.run("mkdir -p /tmp/blender && tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1", shell=True, check=True)
 
 scene_plan = json.loads({repr(plan_json_escaped)})
 with open("/tmp/scene_plan.json", "w") as f:
     json.dump(scene_plan, f)
 
-# 2. Write Blender Python (bpy) scene builder (Cycles + CUDA GPU)
+# 2. Fast headless Cycles CUDA script
 bpy_code = """
 import bpy, json, math
 
@@ -48,29 +49,35 @@ with open("/tmp/scene_plan.json") as f:
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
-# Use Cycles on CUDA GPU (works headless without display drivers)
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'GPU'
-scene.cycles.samples = 16
-scene.cycles.use_denoising = True
-scene.cycles.max_bounces = 4
-scene.cycles.diffuse_bounces = 2
-scene.cycles.glossy_bounces = 2
+scene.cycles.samples = 8
+scene.cycles.use_denoising = False
+scene.cycles.max_bounces = 2
+scene.cycles.diffuse_bounces = 1
+scene.cycles.glossy_bounces = 1
 
-# Enable CUDA GPU devices
 prefs = bpy.context.preferences.addons['cycles'].preferences
 prefs.compute_device_type = 'CUDA'
 prefs.get_devices()
+cuda_found = False
 for dev in prefs.devices:
     if dev.type == 'CUDA':
         dev.use = True
+        cuda_found = True
+        print("Enabled CUDA device:", dev.name)
+if not cuda_found:
+    print("WARNING: No CUDA GPU detected, rendering on CPU!")
 
-scene.render.resolution_x = 720
-scene.render.resolution_y = 1280
-scene.render.fps = 24
-total_frames = max(24, int(plan["total_duration_sec"] * 24))
+# Fast vertical test settings
+fps = 12
+scene.render.resolution_x = 540
+scene.render.resolution_y = 960
+scene.render.fps = fps
+total_frames = max(12, int(plan["total_duration_sec"] * fps))
 scene.frame_start = 1
 scene.frame_end = total_frames
+print(f"Rendering {{total_frames}} frames at 540x960...")
 
 # Dark moody world lighting
 world = bpy.data.worlds.new("World")
@@ -91,7 +98,7 @@ bsdf.inputs["Base Color"].default_value = (0.03, 0.03, 0.04, 1)
 bsdf.inputs["Roughness"].default_value = 0.25
 floor.data.materials.append(mat_floor)
 
-# Center hero monoliths
+# Hero monoliths
 for i in range(5):
     angle = i * (2 * math.pi / 5)
     bpy.ops.mesh.primitive_cube_add(size=1.2, location=(math.cos(angle)*3.5, math.sin(angle)*3.5, 1.5))
@@ -136,6 +143,7 @@ bpy.ops.render.render(animation=True)
 with open("/tmp/build_scene.py", "w") as f:
     f.write(bpy_code)
 
+print("Starting Blender render...")
 subprocess.run("/tmp/blender/blender -b -P /tmp/build_scene.py", shell=True, check=True)
 print("Render complete: /kaggle/working/rendered.mp4")
 '''
@@ -145,9 +153,9 @@ with open("kaggle_build/render_job.py", "w") as f:
 print("Pushing job to Kaggle GPU...")
 subprocess.run(["kaggle", "kernels", "push", "-p", "kaggle_build"], check=True)
 
-# Poll until Kaggle finishes (max ~35 minutes)
+# Poll up to 15 minutes (30 * 30s)
 finished = False
-for attempt in range(70):
+for attempt in range(30):
     time.sleep(30)
     status_out = subprocess.check_output(["kaggle", "kernels", "status", slug]).decode()
     print(f"[{attempt+1}] Status: {status_out.strip()}")
@@ -158,7 +166,7 @@ for attempt in range(70):
         raise RuntimeError(f"Kaggle render failed: {status_out}")
 
 if not finished:
-    raise TimeoutError("Kaggle job did not finish within 35 minutes.")
+    raise TimeoutError("Kaggle job did not finish within 15 minutes.")
 
 os.makedirs("work/kaggle_out", exist_ok=True)
 subprocess.run(["kaggle", "kernels", "output", slug, "-p", "work/kaggle_out"], check=True)
