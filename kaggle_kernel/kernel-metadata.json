@@ -1,0 +1,10 @@
+{
+  "id": "USERNAME/auto-3d-blender-render",
+  "title": "Auto 3D Blender Render",
+  "code_file": "render_job.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true
+}
