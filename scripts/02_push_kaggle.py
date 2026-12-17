@@ -24,12 +24,12 @@ meta = {
 with open("kaggle_build/kernel-metadata.json", "w") as f:
     json.dump(meta, f, indent=2)
 
-# Self-contained Blender script executed on Kaggle GPU
+# Self-contained Blender script using Cycles CUDA on Kaggle T4 GPU
 plan_json_escaped = json.dumps(scene_plan)
 render_script = f'''
 import os, json, subprocess
 
-# 1. Install headless Blender (fast tar download)
+# 1. Install headless Blender 4.2
 if not os.path.exists("/tmp/blender/blender"):
     subprocess.run("wget -q https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz -O /tmp/blender.tar.xz", shell=True, check=True)
     subprocess.run("mkdir -p /tmp/blender && tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1", shell=True, check=True)
@@ -38,7 +38,7 @@ scene_plan = json.loads({repr(plan_json_escaped)})
 with open("/tmp/scene_plan.json", "w") as f:
     json.dump(scene_plan, f)
 
-# 2. Write Blender Python (bpy) scene builder
+# 2. Write Blender Python (bpy) scene builder (Cycles + CUDA GPU)
 bpy_code = """
 import bpy, json, math
 
@@ -47,9 +47,26 @@ with open("/tmp/scene_plan.json") as f:
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-scene.render.engine = 'BLENDER_EEVEE_NEXT'
-scene.render.resolution_x = 1080
-scene.render.resolution_y = 1920
+
+# Use Cycles on CUDA GPU (works headless without display drivers)
+scene.render.engine = 'CYCLES'
+scene.cycles.device = 'GPU'
+scene.cycles.samples = 16
+scene.cycles.use_denoising = True
+scene.cycles.max_bounces = 4
+scene.cycles.diffuse_bounces = 2
+scene.cycles.glossy_bounces = 2
+
+# Enable CUDA GPU devices
+prefs = bpy.context.preferences.addons['cycles'].preferences
+prefs.compute_device_type = 'CUDA'
+prefs.get_devices()
+for dev in prefs.devices:
+    if dev.type == 'CUDA':
+        dev.use = True
+
+scene.render.resolution_x = 720
+scene.render.resolution_y = 1280
 scene.render.fps = 24
 total_frames = max(24, int(plan["total_duration_sec"] * 24))
 scene.frame_start = 1
@@ -64,7 +81,7 @@ if bg:
     bg.inputs[0].default_value = (0.02, 0.025, 0.04, 1)
     bg.inputs[1].default_value = 0.6
 
-# Floor plane with dark reflective material
+# Reflective dark floor
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, 0))
 floor = bpy.context.active_object
 mat_floor = bpy.data.materials.new("DarkFloor")
@@ -74,7 +91,7 @@ bsdf.inputs["Base Color"].default_value = (0.03, 0.03, 0.04, 1)
 bsdf.inputs["Roughness"].default_value = 0.25
 floor.data.materials.append(mat_floor)
 
-# Center hero sculpture / monoliths
+# Center hero monoliths
 for i in range(5):
     angle = i * (2 * math.pi / 5)
     bpy.ops.mesh.primitive_cube_add(size=1.2, location=(math.cos(angle)*3.5, math.sin(angle)*3.5, 1.5))
@@ -82,7 +99,7 @@ for i in range(5):
     obj.scale = (0.6, 0.6, 2.5 + (i % 2))
     obj.data.materials.append(mat_floor)
 
-# Dramatic rim & key lights
+# Warm key + cool rim lighting
 bpy.ops.object.light_add(type='AREA', location=(4, -4, 6))
 key = bpy.context.active_object
 key.data.energy = 800
@@ -95,17 +112,17 @@ rim.data.energy = 600
 rim.data.color = (0.3, 0.6, 1.0)
 rim.rotation_euler = (math.radians(60), 0, math.radians(-130))
 
-# Camera animated across the timeline segments
-bpy.ops.object.camera_add(location=(0, -9, 3.0))
+# Smooth animated camera
+bpy.ops.object.camera_add(location=(0, -9.5, 2.8))
 cam = bpy.context.active_object
 cam.rotation_euler = (math.radians(75), 0, 0)
 scene.camera = cam
 
-cam.location = (0, -9.5, 2.8)
 cam.keyframe_insert(data_path="location", frame=1)
+cam.keyframe_insert(data_path="rotation_euler", frame=1)
 cam.location = (2.8, -4.5, 2.2)
-cam.keyframe_insert(data_path="location", frame=total_frames)
 cam.rotation_euler = (math.radians(78), 0, math.radians(24))
+cam.keyframe_insert(data_path="location", frame=total_frames)
 cam.keyframe_insert(data_path="rotation_euler", frame=total_frames)
 
 # Output MP4
@@ -129,15 +146,26 @@ print("Pushing job to Kaggle GPU...")
 subprocess.run(["kaggle", "kernels", "push", "-p", "kaggle_build"], check=True)
 
 # Poll until Kaggle finishes (max ~35 minutes)
+finished = False
 for attempt in range(70):
     time.sleep(30)
     status_out = subprocess.check_output(["kaggle", "kernels", "status", slug]).decode()
     print(f"[{attempt+1}] Status: {status_out.strip()}")
     if "complete" in status_out.lower():
+        finished = True
         break
     if "error" in status_out.lower() or "cancel" in status_out.lower():
         raise RuntimeError(f"Kaggle render failed: {status_out}")
 
+if not finished:
+    raise TimeoutError("Kaggle job did not finish within 35 minutes.")
+
 os.makedirs("work/kaggle_out", exist_ok=True)
 subprocess.run(["kaggle", "kernels", "output", slug, "-p", "work/kaggle_out"], check=True)
+
+out_files = os.listdir("work/kaggle_out")
+print("Downloaded files from Kaggle:", out_files)
+if "rendered.mp4" not in out_files:
+    raise FileNotFoundError(f"rendered.mp4 not found in Kaggle output! Found: {out_files}")
+
 print("Downloaded rendered.mp4 from Kaggle.")
