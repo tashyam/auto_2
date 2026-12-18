@@ -166,7 +166,7 @@ for attempt in range(70):
         raise RuntimeError(f"Kaggle render failed: {status_out}")
 
 if not finished:
-    raise TimeoutError("Kaggle job did not finish within 15 minutes.")
+    raise TimeoutError("Kaggle job did not finish within 35 minutes.")
 
 os.makedirs("work/kaggle_out", exist_ok=True)
 subprocess.run(["kaggle", "kernels", "output", slug, "-p", "work/kaggle_out"], check=True)
