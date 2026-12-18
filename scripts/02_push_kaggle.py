@@ -153,9 +153,9 @@ with open("kaggle_build/render_job.py", "w") as f:
 print("Pushing job to Kaggle GPU...")
 subprocess.run(["kaggle", "kernels", "push", "-p", "kaggle_build"], check=True)
 
-# Poll up to 15 minutes (30 * 30s)
+# Poll up to 35 minutes (70 * 30s)
 finished = False
-for attempt in range(30):
+for attempt in range(70):
     time.sleep(30)
     status_out = subprocess.check_output(["kaggle", "kernels", "status", slug]).decode()
     print(f"[{attempt+1}] Status: {status_out.strip()}")
